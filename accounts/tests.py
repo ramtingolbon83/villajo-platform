@@ -46,13 +46,12 @@ def make_property(owner, title="Test Villa", **extra):
         "description": "desc",
         "accommodation_type": accommodation_type,
         "max_guests": 4,
-        "bedrooms": 2,
-        "beds": 3,
+        "bathrooms": 1,
+        "toilets": 1,
         "building_area": 100,
         "land_area": 200,
-        "nightly_price": 1000,
+        "nightly_price": 600000,
         "status": "published",
-        "is_active": True,
     }
 
     values.update(extra)
@@ -403,8 +402,8 @@ class ReservationApiTests(BaseApiTest):
         self.property.save()
         self.assertEqual(self.book().status_code, 400)
 
-    def test_cannot_book_inactive_property(self):
-        self.property.is_active = False
+    def test_cannot_book_paused_property(self):
+        self.property.status = "paused"
         self.property.save()
         self.assertEqual(self.book().status_code, 400)
 
