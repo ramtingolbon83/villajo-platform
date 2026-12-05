@@ -100,10 +100,9 @@ class AvailabilitySlotViewSet(viewsets.ModelViewSet):
         if user.role == Account.Role.OWNER:
             return queryset.filter(property_obj__owner=user)
         if user.role == Account.Role.CUSTOMER:
-            # Customers only see open slots of published, active properties
+            # Customers only see open slots of published properties
             return queryset.filter(
                 property_obj__status="published",
-                property_obj__is_active=True,
                 status=AvailabilitySlot.Status.AVAILABLE,
             )
         return queryset.none()
