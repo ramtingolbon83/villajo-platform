@@ -236,8 +236,6 @@ class PropertyAdmin(ModelAdminJalaliMixin, ModelAdmin):
         "owner",
         "accommodation_type",
         "status",
-        "is_active",
-        "verification_status",
         "max_guests",
         "nightly_price",
         "created_at",
@@ -245,8 +243,6 @@ class PropertyAdmin(ModelAdminJalaliMixin, ModelAdmin):
     list_filter = (
         "accommodation_type",
         "status",
-        "is_active",
-        "verification_status",
     )
     search_fields = (
         "title",
@@ -286,7 +282,7 @@ class PropertyAdmin(ModelAdminJalaliMixin, ModelAdmin):
         ),
         ("قیمت", {"fields": ("nightly_price",)}),
         ("امکانات رفاهی", {"fields": ("amenities",)}),
-        ("وضعیت", {"fields": ("status", "is_active", "verification_status")}),
+        ("وضعیت", {"fields": ("status",)}),
         ("تاریخ‌ها", {"fields": ("created_at", "updated_at", "published_at")}),
     )
 

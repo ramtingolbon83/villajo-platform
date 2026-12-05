@@ -1,6 +1,10 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator, validate_slug
+from django.core.validators import (
+    FileExtensionValidator,
+    MinValueValidator,
+    validate_slug,
+)
 from django.db import IntegrityError, models, transaction
 from django.utils.text import slugify
 
@@ -82,6 +86,9 @@ class GeneralRule(models.TextChoices):
     EVENT = "event", "برگزاری مراسم"
 
 
+# ======================================================
+#           Accommodation Types
+# ======================================================
 class AccommodationType(SluggedModel, TimeStampedModel):
     parent = models.ForeignKey(
         "self",
@@ -179,13 +186,14 @@ class Property(SluggedModel, TimeStampedModel):
         verbose_name="مالک",
     )
 
+    # Shared amenities of the whole property
     amenities = models.ManyToManyField(
         "Amenity", related_name="properties", blank=True, verbose_name="امکانات رفاهی"
     )
 
     # Identity
     title = models.CharField(max_length=150, verbose_name="عنوان")
-    description = models.TextField(verbose_name="توضیحات")
+    description = models.TextField(blank=True, verbose_name="توضیحات")
     accommodation_type = models.ForeignKey(
         AccommodationType,
         on_delete=models.PROTECT,
@@ -193,33 +201,41 @@ class Property(SluggedModel, TimeStampedModel):
         verbose_name="نوع اقامتگاه",
     )
 
-    # Capacity & Physical Information
+    # Capacity & physical information
     max_guests = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)], verbose_name="تعداد مهمان"
+        validators=[MinValueValidator(1)], verbose_name="ظرفیت معمول مهمان"
     )
-    bedrooms = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)], verbose_name="تعداد اتاق"
+    bathrooms = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)], verbose_name="تعداد حمام"
     )
-    beds = models.PositiveIntegerField(verbose_name="تعداد تخت")
-    bathrooms = models.PositiveIntegerField(default=1, verbose_name="تعداد حمام")
-    toilets = models.PositiveIntegerField(default=1, verbose_name="تعداد سرویس بهداشتی")
+    toilets = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)], verbose_name="تعداد سرویس بهداشتی"
+    )
     building_area = models.DecimalField(
-        max_digits=10, decimal_places=2, verbose_name="مساحت ساختمان"
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="مساحت کل بنا (مترمربع)",
     )
     land_area = models.DecimalField(
-        max_digits=10, decimal_places=2, verbose_name="مساحت زمین"
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="مساحت زمین (مترمربع)",
     )
-    floor = models.IntegerField(default=1, verbose_name="طبقه")
+    floor = models.IntegerField(null=True, blank=True, verbose_name="طبقه اقامتگاه")
 
     # Price
     nightly_price = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        validators=[MinValueValidator(0)],
-        verbose_name="قیمت هر شب",
+        validators=[MinValueValidator(500000.01)],
+        verbose_name="قیمت هر شب (تومان)",
     )
 
-    # Status
+    # Lifecycle
     status = models.CharField(
         max_length=30,
         choices=STATUS_CHOICES,
@@ -227,20 +243,204 @@ class Property(SluggedModel, TimeStampedModel):
         db_index=True,
         verbose_name="وضعیت اقامتگاه",
     )
-    is_active = models.BooleanField(default=True, verbose_name="فعال")
-    verification_status = models.CharField(
-        max_length=20,
-        choices=VerificationStatus.choices,
-        default=VerificationStatus.UNVERIFIED,
-        verbose_name="وضعیت تایید بازرس",
-    )
     published_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="تاریخ انتشار"
+        null=True, blank=True, verbose_name="نخستین زمان انتشار"
     )
 
     class Meta:
-        verbose_name = "ملک"
-        verbose_name_plural = "املاک"
+        verbose_name = "اقامتگاه"
+        verbose_name_plural = "اقامتگاه‌ها"
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(max_guests__gte=1),
+                name="property_max_guests_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(bathrooms__gte=1),
+                name="property_bathrooms_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(toilets__gte=1),
+                name="property_toilets_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(building_area__isnull=True)
+                | models.Q(building_area__gt=0),
+                name="property_building_area_gt_0_or_null",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(land_area__isnull=True) | models.Q(land_area__gt=0),
+                name="property_land_area_gt_0_or_null",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(floor__isnull=True) | models.Q(floor__gte=0),
+                name="property_floor_gte_0_or_null",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(nightly_price__gt=500000),
+                name="property_nightly_price_gt_500000",
+            ),
+        )
+
+    def __str__(self):
+        return self.title
+
+
+class RentalUnitType(SluggedModel, TimeStampedModel):
+    accommodation_types = models.ManyToManyField(
+        AccommodationType,
+        blank=True,
+        related_name="rental_unit_types",
+        verbose_name="نوع‌های اقامتگاه مجاز",
+    )
+
+    code = models.SlugField(
+        max_length=100,
+        unique=True,
+        verbose_name="کد نوع واحد",
+    )
+    name = models.CharField(
+        max_length=150,
+        verbose_name="نام فارسی",
+    )
+    name_en = models.CharField(
+        max_length=150,
+        verbose_name="نام انگلیسی",
+    )
+    description = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name="توضیحات",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="فعال",
+    )
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old_code = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values_list("code", flat=True)
+                .first()
+            )
+            if old_code is not None and old_code != self.code:
+                raise ValidationError(
+                    {"code": "کد نوع واحد پس از ایجاد قابل تغییر نیست."}
+                )
+
+        super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = "نوع واحد اقامتگاه"
+        verbose_name_plural = "نوع‌های واحد اقامتگاه"
+        ordering = ("name",)
+
+    def __str__(self):
+        return self.name
+
+
+class RentalUnit(SluggedModel, TimeStampedModel):
+    property = models.ForeignKey(
+        Property,
+        on_delete=models.PROTECT,
+        related_name="rental_units",
+        verbose_name="اقامتگاه",
+    )
+
+    rental_unit_type = models.ForeignKey(
+        RentalUnitType,
+        on_delete=models.PROTECT,
+        related_name="rental_units",
+        verbose_name="نوع واحد",
+    )
+
+    amenities = models.ManyToManyField(
+        "Amenity",
+        blank=True,
+        related_name="rental_units",
+        verbose_name="امکانات رفاهی",
+    )
+    title = models.CharField(
+        max_length=150,
+        verbose_name="عنوان واحد",
+    )
+    code = models.CharField(
+        max_length=150,
+        verbose_name="کد واحد",
+    )
+    description = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name="توضیحات",
+    )
+    nightly_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=(MinValueValidator(500000.01),),
+        verbose_name="قیمت هر شب",
+    )
+    max_guests = models.PositiveIntegerField(
+        verbose_name="ظرفیت معمول واحد",
+    )
+    bathrooms = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="تعداد حمام",
+    )
+    toilets = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="تعداد سرویس بهداشتی",
+    )
+    building_area = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="زیربنا (مترمربع)",
+    )
+    floor = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="طبقه",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Property.STATUS_CHOICES,
+        default="draft",
+        db_index=True,
+        verbose_name="وضعیت",
+    )
+
+    class Meta:
+        verbose_name = "واحد اقامتگاه"
+        verbose_name_plural = "واحدهای اقامتگاه"
+
+        constraints = (
+            models.UniqueConstraint(
+                fields=("property", "code"), name="unique_rental_unit_code_per_property"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(nightly_price__gt=500000),
+                name="rental_unit_price_gt_500000",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_guests__gte=1),
+                name="rental_unit_max_guests_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(building_area__isnull=True) | models.Q(building_area__gt=0)
+                ),
+                name="rental_unit_area_positive_or_null",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(floor__isnull=True) | models.Q(floor__gte=0)),
+                name="rental_unit_floor_nonnegative_or_null",
+            ),
+        )
 
     def __str__(self):
         return self.title
@@ -274,12 +474,6 @@ class Province(SluggedModel):
     class Meta:
         verbose_name = "استان/ایالت"
         verbose_name_plural = "استان ها / ایالت ها"
-        constraints = [  # noqa: RUF012
-            models.UniqueConstraint(
-                fields=["country", "code"],
-                name="unique_province_code_per_country",
-            )
-        ]
 
     def __str__(self):
         return self.name
@@ -300,12 +494,6 @@ class County(SluggedModel):
     class Meta:
         verbose_name = "شهرستان/ناحیه"
         verbose_name_plural = "شهرستان ها/ناحیه ها"
-        constraints = (
-            models.UniqueConstraint(
-                fields=["province", "code"],
-                name="unique_county_code_per_province",
-            ),
-        )
 
     def __str__(self):
         return self.name
@@ -445,12 +633,28 @@ class PropertyImage(models.Model):
     property_obj = models.ForeignKey(
         Property,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="images",
         verbose_name=ACCOMMODATION,
     )
 
+    rental_unit = models.ForeignKey(
+        RentalUnit,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="images",
+        verbose_name="واحد اقامتگاه",
+    )
     # Image
-    image = models.ImageField(upload_to="properties/images/", verbose_name="تصویر")
+    image = models.ImageField(
+        upload_to="properties/images/",
+        validators=(
+            FileExtensionValidator(allowed_extensions=("jpg", "jpeg", "png", "webp")),
+        ),
+        verbose_name="تصویر",
+    )
     alt_text = models.CharField(max_length=255, blank=True, verbose_name="متن جایگزین")
 
     # Display
@@ -464,19 +668,22 @@ class PropertyImage(models.Model):
     )
 
     class Meta:
-        verbose_name = "تصویر ملک"
-        verbose_name_plural = "تصاویر ملک‌ها"
+        verbose_name = "تصویر اقامتگاه"
+        verbose_name_plural = "تصاویر اقامتگاه‌ها"
         ordering = ("order", "id")
         constraints = [  # noqa: RUF012
-            models.UniqueConstraint(
-                fields=["property_obj"],
-                condition=models.Q(is_cover=True),
-                name="unique_cover_per_property",
-            )
+            models.CheckConstraint(
+                condition=(
+                    models.Q(property_obj__isnull=False, rental_unit__isnull=True)
+                    | models.Q(property_obj__isnull=True, rental_unit__isnull=False)
+                ),
+                name="property_image_exactly_one_parent",
+            ),
         ]
 
     def __str__(self):
-        return f"{self.property_obj} - {self.order}"
+        parent = self.property_obj or self.rental_unit
+        return f"{parent} - {self.order}"
 
 
 # ===================================================
@@ -506,18 +713,6 @@ class PropertyRule(models.Model):
     class Meta:
         verbose_name = "قانون ملک"
         verbose_name_plural = "قوانین ملک"
-        constraints = (
-            models.UniqueConstraint(
-                fields=["property_obj", "rule_key", "amenity"],
-                condition=models.Q(amenity__isnull=False),
-                name="unique_rule_per_property_amenity",
-            ),
-            models.UniqueConstraint(
-                fields=["property_obj", "rule_key"],
-                condition=models.Q(amenity__isnull=True),
-                name="unique_general_rule_per_property",
-            ),
-        )
 
     def __str__(self):
         return f"{self.property_obj} - {self.rule_key}"
@@ -621,6 +816,9 @@ class CancellationPolicy(SluggedModel):
         return self.title
 
 
+# ======================================================
+#           Cancellation Rules
+# ======================================================
 class CancellationRule(models.Model):
     # Relation
     policy = models.ForeignKey(
@@ -707,7 +905,7 @@ class PropertyVerification(models.Model):
 
 
 # ======================================================
-#
+#           Attribute Definitions
 # ======================================================
 class AttributeDefinition(TimeStampedModel):
     code = models.SlugField(
