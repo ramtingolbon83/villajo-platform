@@ -17,6 +17,7 @@ jalali_core==1.0.0
 jdatetime==6.1.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+mysqlclient==2.3.2
 pillow==12.3.0
 psycopg==3.3.6
 psycopg-binary==3.3.6
