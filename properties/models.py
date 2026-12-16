@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -278,7 +279,7 @@ class Property(SluggedModel, TimeStampedModel):
     nightly_price = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        validators=[MinValueValidator(500000.01)],
+        validators=[MinValueValidator(Decimal("500000.01"))],
         verbose_name="قیمت هر شب (تومان)",
     )
 
@@ -293,8 +294,6 @@ class Property(SluggedModel, TimeStampedModel):
     published_at = models.DateTimeField(
         null=True, blank=True, verbose_name="نخستین زمان انتشار"
     )
-
-    is_active = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "اقامتگاه"
@@ -425,7 +424,7 @@ class RentalUnit(SluggedModel, TimeStampedModel):
     nightly_price = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        validators=(MinValueValidator(500000.01),),
+        validators=(MinValueValidator(Decimal("500000.01")),),
         verbose_name="قیمت هر شب",
     )
     max_guests = models.PositiveIntegerField(
@@ -1054,7 +1053,7 @@ class AttributeDefinition(TimeStampedModel):
 class AccommodationTypeAttribute(models.Model):
     accommodation_type = models.ForeignKey(
         AccommodationType,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="attribute_configurations",
         verbose_name="نوع اقامتگاه",
     )
