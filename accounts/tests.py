@@ -56,6 +56,8 @@ def make_property(owner, title="Test Villa", **extra):
 
     values.update(extra)
     return Property.objects.create(**values)
+
+
 def results(response):
     """Works with or without pagination."""
     data = response.data

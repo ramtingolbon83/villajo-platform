@@ -204,8 +204,31 @@ class RentalUnitAdmin(ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
     inlines = (PropertyImageInline,)
     fieldsets = (
-        ("اطلاعات واحد", {"fields": ("property", "rental_unit_type", "title", "code", "slug", "description")}),
-        ("ظرفیت و مشخصات", {"fields": ("max_guests", "bathrooms", "toilets", "building_area", "floor")}),
+        (
+            "اطلاعات واحد",
+            {
+                "fields": (
+                    "property",
+                    "rental_unit_type",
+                    "title",
+                    "code",
+                    "slug",
+                    "description",
+                )
+            },
+        ),
+        (
+            "ظرفیت و مشخصات",
+            {
+                "fields": (
+                    "max_guests",
+                    "bathrooms",
+                    "toilets",
+                    "building_area",
+                    "floor",
+                )
+            },
+        ),
         ("قیمت و امکانات", {"fields": ("nightly_price", "amenities")}),
         ("وضعیت", {"fields": ("status",)}),
         ("تاریخ‌ها", {"fields": ("created_at", "updated_at")}),
@@ -232,25 +255,42 @@ class PropertyAdmin(ModelAdminJalaliMixin, ModelAdmin):
         "owner",
         "accommodation_type",
         "status",
-        "is_active",
         "max_guests",
         "nightly_price",
         "created_at",
     )
-    list_filter = ("accommodation_type", "status", "is_active")
+    list_filter = ("accommodation_type", "status")
     search_fields = ("title", "description", "slug", "public_id", "owner__email")
     readonly_fields = ("public_id", "created_at", "updated_at")
     fieldsets = (
         (
             "اطلاعات هویتی",
-            {"fields": ("public_id", "owner", "title", "slug", "description", "accommodation_type")},
+            {
+                "fields": (
+                    "public_id",
+                    "owner",
+                    "title",
+                    "slug",
+                    "description",
+                    "accommodation_type",
+                )
+            },
         ),
         (
             "ظرفیت و مشخصات فیزیکی",
-            {"fields": ("max_guests", "bathrooms", "toilets", "building_area", "land_area", "floor")},
+            {
+                "fields": (
+                    "max_guests",
+                    "bathrooms",
+                    "toilets",
+                    "building_area",
+                    "land_area",
+                    "floor",
+                )
+            },
         ),
         ("قیمت و امکانات رفاهی", {"fields": ("nightly_price", "amenities")}),
-        ("وضعیت انتشار", {"fields": ("status", "is_active", "published_at")}),
+        ("وضعیت انتشار", {"fields": ("status", "published_at")}),
         ("تاریخ‌ها", {"fields": ("created_at", "updated_at")}),
     )
 
@@ -345,7 +385,14 @@ class AmenityAdmin(ModelAdmin):
 
 @admin.register(PropertyImage)
 class PropertyImageAdmin(ModelAdmin):
-    list_display = ("image_label", "property_obj", "rental_unit", "is_cover", "order", "created_at")
+    list_display = (
+        "image_label",
+        "property_obj",
+        "rental_unit",
+        "is_cover",
+        "order",
+        "created_at",
+    )
     list_filter = ("is_cover", "created_at")
     search_fields = ("alt_text", "property_obj__title", "rental_unit__title")
     autocomplete_fields = ("property_obj", "rental_unit")
@@ -427,7 +474,13 @@ class CancellationRuleAdmin(ModelAdmin):
 # ---------------------------------------------------------------------
 @admin.register(PropertyVerification)
 class PropertyVerificationAdmin(ModelAdmin):
-    list_display = ("property_obj", "status", "verified_at", "verified_by", "created_at")
+    list_display = (
+        "property_obj",
+        "status",
+        "verified_at",
+        "verified_by",
+        "created_at",
+    )
     list_filter = ("status", "created_at")
     search_fields = ("property_obj__title", "verified_by__email", "rejection_reason")
     autocomplete_fields = ("property_obj",)
@@ -447,7 +500,14 @@ class PropertyVerificationAdmin(ModelAdmin):
 # ---------------------------------------------------------------------
 @admin.register(AttributeDefinition)
 class AttributeDefinitionAdmin(ModelAdmin):
-    list_display = ("name", "code", "data_type", "is_active", "created_by", "created_at")
+    list_display = (
+        "name",
+        "code",
+        "data_type",
+        "is_active",
+        "created_by",
+        "created_at",
+    )
     list_filter = ("data_type", "is_active")
     search_fields = ("name", "code")
     raw_id_fields = ("created_by",)
@@ -476,7 +536,11 @@ class AccommodationTypeAttributeAdmin(ModelAdmin):
         "sort_order",
     )
     list_filter = ("accommodation_type", "is_required")
-    search_fields = ("accommodation_type__name", "attribute_definition__name", "attribute_definition__code")
+    search_fields = (
+        "accommodation_type__name",
+        "attribute_definition__name",
+        "attribute_definition__code",
+    )
     autocomplete_fields = ("accommodation_type", "attribute_definition")
     list_select_related = ("accommodation_type", "attribute_definition")
 
@@ -484,6 +548,10 @@ class AccommodationTypeAttributeAdmin(ModelAdmin):
 @admin.register(PropertyAttributeValue)
 class PropertyAttributeValueAdmin(ModelAdmin):
     list_display = ("property_obj", "attribute_definition")
-    search_fields = ("property_obj__title", "attribute_definition__name", "attribute_definition__code")
+    search_fields = (
+        "property_obj__title",
+        "attribute_definition__name",
+        "attribute_definition__code",
+    )
     autocomplete_fields = ("property_obj", "attribute_definition")
     list_select_related = ("property_obj", "attribute_definition")

@@ -56,7 +56,10 @@ class AccountAdmin(ModelAdminJalaliMixin, BaseUserAdmin, ModelAdmin):
                 )
             },
         ),
-        ("تاریخ‌ها", {"fields": ("last_login", "date_joined", "created_at", "updated_at")}),
+        (
+            "تاریخ‌ها",
+            {"fields": ("last_login", "date_joined", "created_at", "updated_at")},
+        ),
     )
     add_fieldsets = (
         (
@@ -71,7 +74,14 @@ class AccountAdmin(ModelAdminJalaliMixin, BaseUserAdmin, ModelAdmin):
 
 @admin.register(AuditEvent)
 class AuditEventAdmin(ModelAdminJalaliMixin, ModelAdmin):
-    list_display = ("created_at", "actor", "action", "object_type", "object_id", "ip_address")
+    list_display = (
+        "created_at",
+        "actor",
+        "action",
+        "object_type",
+        "object_id",
+        "ip_address",
+    )
     list_filter = ("action", "object_type")
     search_fields = ("actor__email", "action", "object_type", "object_id")
     list_select_related = ("actor",)
@@ -99,7 +109,14 @@ class AvailabilitySlotAdmin(ModelAdminJalaliMixin, ModelAdmin):
 
 @admin.register(Reservation)
 class ReservationAdmin(ModelAdminJalaliMixin, ModelAdmin):
-    list_display = ("customer", "property_obj", "starts_at", "ends_at", "guest_count", "status")
+    list_display = (
+        "customer",
+        "property_obj",
+        "starts_at",
+        "ends_at",
+        "guest_count",
+        "status",
+    )
     list_filter = ("status",)
     search_fields = ("customer__email", "property_obj__title")
     autocomplete_fields = ("customer", "property_obj")
@@ -109,7 +126,14 @@ class ReservationAdmin(ModelAdminJalaliMixin, ModelAdmin):
 
 @admin.register(Task)
 class TaskAdmin(ModelAdminJalaliMixin, ModelAdmin):
-    list_display = ("title", "property_obj", "assigned_to", "created_by", "status", "due_at")
+    list_display = (
+        "title",
+        "property_obj",
+        "assigned_to",
+        "created_by",
+        "status",
+        "due_at",
+    )
     list_filter = ("status",)
     search_fields = ("title", "assigned_to__email", "created_by__email")
     autocomplete_fields = ("property_obj", "assigned_to", "created_by")
