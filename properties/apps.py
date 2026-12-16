@@ -2,5 +2,5 @@ from django.apps import AppConfig
 
 
 class PropertiesConfig(AppConfig):
-    name = 'properties'
+    name = "properties"
     verbose_name = "مدیریت اقامتگاه ها"
