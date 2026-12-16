@@ -44,8 +44,15 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      # The runner image ships a MySQL *server* package. Upgrading it as a side
+      # effect of installing libmysqlclient-dev makes its postinst script fail,
+      # and we do not need it: the database is the service container above.
       - name: Install system packages (mysqlclient build)
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get remove -y mysql-server mysql-server-core mysql-client mysql-client-core || true
           sudo apt-get update
           sudo apt-get install -y libmysqlclient-dev pkg-config build-essential
 
