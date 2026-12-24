@@ -1,12 +1,3 @@
-"""
-تست‌های اپ properties.
-
-لایه‌ها:
-  1) مدل و قیدهای دیتابیس
-  2) توابع validation.py
-  3) API: دید عمومی، مالک (IDOR، ساخت، ارسال برای بررسی)، ادمین (تایید، رد، انتشار)
-"""
-
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -484,7 +475,7 @@ class OwnerApiTest(BaseDataMixin, TestCase):
         response = self.client_for(self.owner).post(
             f"{BASE}my/{prop.public_id}/submit/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 409)
 
     def test_create_unit_for_own_property(self):
         prop = self.make_property()
