@@ -1,10 +1,7 @@
-import logging
 from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
@@ -37,17 +34,12 @@ from .models import (
     VerificationStatus,
 )
 from .validation import (
-    ACTOR_ADMIN,
-    ACTOR_OWNER,
-    ACTOR_SYSTEM,
     KIND_PERMISSION,
     KIND_QUANTITY,
     KIND_TIME,
     RULE_KIND,
-    changes_sensitive_fields,
     coerce_attribute_value,
     get_image_parent_filter,
-    get_price_change,
     validate_accommodation_type_unchanged,
     validate_attribute_values,
     validate_cancellation_hours_range,
@@ -59,76 +51,12 @@ from .validation import (
     validate_publishable,
     validate_rejection_reason,
     validate_rental_unit_type_allowed,
+    validate_rule_key_unchanged,
     validate_rule_payload,
-    validate_status_transition,
     validate_submittable,
     validate_unique_priorities,
     validate_unit_code_unique,
-    validate_verification_editable,
 )
-
-logger = logging.getLogger(__name__)
-
-
-def _request_user(context):
-    user = getattr(context.get("request"), "user", None)
-    return user if getattr(user, "is_authenticated", False) else None
-
-
-def _record_price_change(obj, change, user):
-    """رکورد تاریخچه‌ی قیمت را داخل همان تراکنشِ ذخیره‌ی شیء می‌سازد؛ لاگ بعد از commit."""
-    if change is None:
-        return
-    parent = {"property": obj} if isinstance(obj, Property) else {"rental_unit": obj}
-    PropertyPriceHistory.objects.create(
-        old_price=change["old_price"],
-        new_price=change["new_price"],
-        changed_by=user,
-        **parent,
-    )
-    transaction.on_commit(
-        lambda: logger.info(
-            "Price changed: %s pk=%s old=%s new=%s by=%s",
-            type(obj).__name__,
-            obj.pk,
-            change["old_price"],
-            change["new_price"],
-            getattr(user, "pk", None),
-        )
-    )
-
-
-def _reset_verification(prop):
-    """وضعیت تأیید را به «در انتظار» برمی‌گرداند (ارسال مجدد یا ویرایش فیلد حساس)."""
-    PropertyVerification.objects.update_or_create(
-        property_obj=prop,
-        defaults={
-            "status": VerificationStatus.PENDING,
-            "rejection_reason": "",
-            "verified_at": None,
-            "verified_by": None,
-        },
-    )
-
-
-def _apply_property_status(instance, new_status):
-    """
-    تنها نقطه‌ی اعمال وضعیتِ جدید روی اقامتگاه (بعد از validate_status_transition).
-    published_at فقط بار اول ست می‌شود؛ با انتشار، واحدهای draft/pending_review هم منتشر می‌شوند.
-    updated_at هم در update_fields هست، وگرنه با ذخیره‌ی جزئی کهنه می‌ماند.
-    """
-    instance.status = new_status
-    update_fields = ["status", "updated_at"]
-    if new_status == "published" and instance.published_at is None:
-        instance.published_at = timezone.now()
-        update_fields.append("published_at")
-    instance.save(update_fields=update_fields)
-    if new_status == "published":
-        instance.rental_units.filter(status__in=("draft", "pending_review")).update(
-            status="published"
-        )
-    return instance
-
 
 PUBLIC_COORD_PRECISION = 2
 
@@ -255,7 +183,6 @@ class AccommodationTypeAttributeSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(OpenApiTypes.BOOL)
     def get_is_required_now(self, obj):
         return bool(
             obj.is_required
@@ -285,7 +212,6 @@ class AccommodationTypeDetailSerializer(AccommodationTypeSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(AccommodationTypeAttributeSerializer(many=True))
     def get_attributes(self, obj):
         configs = [
             c
@@ -296,7 +222,6 @@ class AccommodationTypeDetailSerializer(AccommodationTypeSerializer):
             configs, many=True, context=self.context
         ).data
 
-    @extend_schema_field(RentalUnitTypeSerializer(many=True))
     def get_rental_unit_types(self, obj):
         return RentalUnitTypeSerializer(
             _only_active(obj.rental_unit_types), many=True, context=self.context
@@ -322,19 +247,6 @@ class CategoryWithAmenitiesSerializer(serializers.ModelSerializer):
         fields = ("id", "slug", "name", "amenities")
         read_only_fields = fields
 
-    @extend_schema_field(
-        {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "slug": {"type": "string"},
-                    "name": {"type": "string"},
-                },
-            },
-        }
-    )
     def get_amenities(self, obj):
         return [
             {"id": a.id, "slug": a.slug, "name": a.name}
@@ -413,14 +325,17 @@ class PropertyLocationPublicSerializer(serializers.ModelSerializer):
         fields = ("city", "latitude", "longitude")
         read_only_fields = fields
 
-    @extend_schema_field(OpenApiTypes.FLOAT)
     def get_latitude(self, obj):
         return round(float(obj.latitude), PUBLIC_COORD_PRECISION)
 
-    @extend_schema_field(OpenApiTypes.FLOAT)
     def get_longitude(self, obj):
         return round(float(obj.longitude), PUBLIC_COORD_PRECISION)
 
+class AttributeDefinitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AttributeDefinition
+        fields = ("id", "code", "name", "data_type")
+        read_only_fields = fields
 
 class PropertyLocationSerializer(serializers.ModelSerializer):
     """مالک/ادمین: خواندن و نوشتن کامل."""
@@ -436,7 +351,7 @@ class PropertyLocationSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-        model = PropertyLocation
+        model = AccommodationTypeAttribute
         fields = (
             "city",
             "city_detail",
@@ -518,6 +433,22 @@ class PropertyRuleSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         return validate_rule_payload(attrs)
 
+    @transaction.atomic
+    def create(self, validated_data):
+        property_obj = validated_data.pop(
+            "property_obj"
+        )  # serializer.save(property_obj=...)
+        return create_rule(property_obj, validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        validate_rule_key_unchanged(instance, validated_data["rule_key"])
+        if "amenity" in validated_data:
+            instance.amenity = validated_data["amenity"]
+            instance.save(update_fields=["amenity"])
+        _write_rule_value(instance, validated_data)
+        return instance
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         kind = RULE_KIND.get(instance.rule_key)
@@ -535,6 +466,15 @@ class PropertyRuleSerializer(serializers.ModelSerializer):
             data["value"] = sub.value if sub else None
         return data
 
+# ==================================================
+#                     Location
+# ==================================================
+class PropertyLocationPublicSerializer(serializers.ModelSerializer):
+    """عمومی: بدون آدرس و کد پستی، مختصات تقریبی."""
+
+    city = CityBriefSerializer(read_only=True)
+    latitude = serializers.SerializerMethodField()
+    longitude = serializers.SerializerMethodField()
 
 # ==================================================
 #                Cancellation policy
@@ -699,9 +639,9 @@ class PropertyVerificationAdminSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+        read_only_fields = ("id",)
 
     def validate(self, attrs):
-        validate_verification_editable(self.instance, attrs)
         status = attrs.get("status", getattr(self.instance, "status", None))
         reason = attrs.get(
             "rejection_reason", getattr(self.instance, "rejection_reason", "")
@@ -714,16 +654,12 @@ class PropertyVerificationAdminSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         request = self.context.get("request")
-        new_status = validated_data.get("status")
-        # فقط تغییر واقعیِ وضعیت مهر تأیید را عوض می‌کند؛ ارسال دوباره‌ی همان مقدار
-        # تاریخ و تأییدکننده‌ی اول را دست نمی‌زند.
-        if new_status is not None and new_status != instance.status:
-            if new_status == VerificationStatus.VERIFIED:
-                validated_data["verified_at"] = timezone.now()
-                validated_data["verified_by"] = getattr(request, "user", None)
-            else:
-                validated_data["verified_at"] = None
-                validated_data["verified_by"] = None
+        if validated_data.get("status") == VerificationStatus.VERIFIED:
+            validated_data["verified_at"] = timezone.now()
+            validated_data["verified_by"] = getattr(request, "user", None)
+        elif "status" in validated_data:
+            validated_data["verified_at"] = None
+            validated_data["verified_by"] = None
         instance = super().update(instance, validated_data)
 
         # اقامتگاه ردشده باید به مالک برگردد تا بتواند اصلاح و دوباره ارسال کند
@@ -732,8 +668,8 @@ class PropertyVerificationAdminSerializer(serializers.ModelSerializer):
             instance.status == VerificationStatus.REJECTED
             and prop.status == "pending_review"
         ):
-            validate_status_transition(prop, "rejected", ACTOR_ADMIN)
-            _apply_property_status(prop, "rejected")
+            prop.status = "rejected"
+            prop.save(update_fields=["status"])
         return instance
 
 
@@ -765,11 +701,123 @@ class RentalUnitPublicSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(AmenitySerializer(many=True))
     def get_amenities(self, obj):
         items = [a for a in obj.amenities.all() if a.is_active]
         return AmenitySerializer(items, many=True, context=self.context).data
 
+    def validate(self, attrs):
+        return validate_cancellation_hours_range(attrs)
+
+
+class CancellationPolicySerializer(serializers.ModelSerializer):
+    """
+    ساخت: serializer.save(property_obj=property)
+    ویرایش rules به صورت جایگزینی کامل است (در صورت ارسال).
+    """
+
+    rules = CancellationRuleSerializer(many=True, allow_empty=False)
+
+    class Meta:
+        model = CancellationPolicy
+        fields = ("id", "slug", "title", "description", "is_active", "rules")
+        read_only_fields = ("id", "slug")
+
+    def validate_rules(self, rules):
+        return validate_unique_priorities(rules)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        rules = validated_data.pop("rules")
+        policy = CancellationPolicy.objects.create(**validated_data)
+        CancellationRule.objects.bulk_create(
+            CancellationRule(policy=policy, **r) for r in rules
+        )
+        return policy
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        rules = validated_data.pop("rules", None)
+        validated_data.pop("property_obj", None)  # انتقال سیاست بین اقامتگاه‌ها ممنوع
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if rules is not None:
+            instance.rules.all().delete()
+            CancellationRule.objects.bulk_create(
+                CancellationRule(policy=instance, **r) for r in rules
+            )
+        return instance
+
+
+# ==================================================
+#                 Dynamic attributes
+# ==================================================
+_COLUMN_BY_TYPE = {
+    AttributeDataType.INTEGER: "integer_value",
+    AttributeDataType.DECIMAL: "decimal_value",
+    AttributeDataType.TEXT: "text_value",
+    AttributeDataType.BOOLEAN: "boolean_value",
+}
+_VALUE_COLUMNS = tuple(_COLUMN_BY_TYPE.values())
+
+
+def _read_attribute_value(obj):
+    column = _COLUMN_BY_TYPE.get(obj.attribute_definition.data_type)
+    value = getattr(obj, column) if column else None
+    return str(value) if isinstance(value, Decimal) else value
+
+
+class PropertyAttributeValueSerializer(serializers.ModelSerializer):
+    """
+    ورودی : {"attribute": "<code>", "value": ...}
+    خروجی  : {"attribute": "<code>", "name": "...", "data_type": "...", "value": ...}
+    select_related('attribute_definition') لازم است.
+    """
+
+    attribute = serializers.SlugRelatedField(
+        source="attribute_definition",
+        slug_field="code",
+        queryset=AttributeDefinition.objects.filter(is_active=True),
+    )
+    name = serializers.CharField(source="attribute_definition.name", read_only=True)
+    data_type = serializers.CharField(
+        source="attribute_definition.data_type", read_only=True
+    )
+    value = serializers.JSONField(write_only=True)
+
+    class Meta:
+        model = PropertyAttributeValue
+        fields = ("attribute", "name", "data_type", "value")
+
+    def validate(self, attrs):
+        definition = attrs["attribute_definition"]
+        coerced = coerce_attribute_value(definition.data_type, attrs.pop("value"))
+        attrs.update({col: None for col in _VALUE_COLUMNS})
+        attrs[_COLUMN_BY_TYPE[definition.data_type]] = coerced
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["value"] = _read_attribute_value(instance)
+        return data
+
+
+def _replace_attribute_values(property_obj, items):
+    keep = [i["attribute_definition"].pk for i in items]
+    property_obj.attribute_values.exclude(attribute_definition_id__in=keep).delete()
+    for item in items:
+        PropertyAttributeValue.objects.update_or_create(
+            property_obj=property_obj,
+            attribute_definition=item["attribute_definition"],
+            defaults={col: item[col] for col in _VALUE_COLUMNS},
+        )
+
+
+# ==================================================
+#                   Verification
+# ==================================================
+class PropertyVerificationOwnerSerializer(serializers.ModelSerializer):
+    """مالک: فقط وضعیت و دلیل رد. بدون admin_note و verified_by."""
 
 class RentalUnitOwnerSerializer(serializers.ModelSerializer):
     """
@@ -854,11 +902,9 @@ class RentalUnitOwnerSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         amenities = validated_data.pop("amenities", None)
         validated_data.pop("property", None)
-        price_change = get_price_change(instance, validated_data)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
-        _record_price_change(instance, price_change, _request_user(self.context))
         if amenities is not None:
             instance.amenities.set(amenities)
         return instance
@@ -900,17 +946,14 @@ class PropertyListSerializer(serializers.ModelSerializer):
         loc = getattr(obj, "location", None)
         return loc.city if loc else None
 
-    @extend_schema_field({"type": "string", "nullable": True})
     def get_city_name(self, obj):
         city = self._city(obj)
         return city.name if city else None
 
-    @extend_schema_field({"type": "string", "nullable": True})
     def get_province_name(self, obj):
         city = self._city(obj)
         return city.province.name if city else None
 
-    @extend_schema_field({"type": "string", "nullable": True})
     def get_cover_image(self, obj):
         images = list(obj.images.all())
         if not images:
@@ -922,7 +965,7 @@ class PropertyListSerializer(serializers.ModelSerializer):
 class PropertyDetailSerializer(serializers.ModelSerializer):
     """
     جزئیات عمومی. مالک، وضعیت‌ها، آدرس دقیق و کد پستی در خروجی نیست.
-    اینکه چه اقامتگاهی قابل دیدن است را queryset ویو (فقط published) تعیین می‌کند.
+    اینکه چه اقامتگاهی قابل دیدن است را permission.IsPublishedOrOwnerOrAdmin و queryset تعیین می‌کنند.
     """
 
     accommodation_type = AccommodationTypeSerializer(read_only=True)
@@ -960,17 +1003,14 @@ class PropertyDetailSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(AmenitySerializer(many=True))
     def get_amenities(self, obj):
         items = [a for a in obj.amenities.all() if a.is_active]
         return AmenitySerializer(items, many=True, context=self.context).data
 
-    @extend_schema_field(RentalUnitPublicSerializer(many=True))
     def get_rental_units(self, obj):
         units = [u for u in obj.rental_units.all() if u.status == "published"]
         return RentalUnitPublicSerializer(units, many=True, context=self.context).data
 
-    @extend_schema_field(CancellationPolicySerializer(many=True))
     def get_cancellation_policies(self, obj):
         return CancellationPolicySerializer(
             _only_active(obj.cancellation_policies), many=True, context=self.context
@@ -1023,7 +1063,6 @@ class PropertyOwnerSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(PropertyVerificationOwnerSerializer(allow_null=True))
     def get_verification(self, obj):
         verification = getattr(obj, "verification", None)
         if verification is None:
@@ -1146,21 +1185,9 @@ class PropertyWriteSerializer(serializers.ModelSerializer):
         attribute_values = validated_data.pop("attribute_values", None)
         validated_data.pop("owner", None)
 
-        # باید قبل از اعمال تغییرات محاسبه شوند (مقایسه با مقدار فعلی)
-        reverify = changes_sensitive_fields(instance, validated_data, location)
-        price_change = get_price_change(instance, validated_data)
-        if reverify:
-            validate_status_transition(instance, "pending_review", ACTOR_SYSTEM)
-
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-        if reverify:
-            instance.status = "pending_review"
         instance.save()
-
-        if reverify:
-            _reset_verification(instance)
-        _record_price_change(instance, price_change, _request_user(self.context))
 
         if amenities is not None:
             instance.amenities.set(amenities)
@@ -1182,37 +1209,23 @@ class PropertySubmitForReviewSerializer(serializers.Serializer):
     """
 
     def validate(self, attrs):
-        validate_status_transition(self.instance, "pending_review", ACTOR_OWNER)
         validate_submittable(self.instance)
         return attrs
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        _apply_property_status(instance, "pending_review")
-        _reset_verification(instance)
+        instance.status = "pending_review"
+        instance.save(update_fields=["status"])
+        PropertyVerification.objects.update_or_create(
+            property_obj=instance,
+            defaults={
+                "status": VerificationStatus.PENDING,
+                "rejection_reason": "",
+                "verified_at": None,
+                "verified_by": None,
+            },
+        )
         return instance
-
-    def to_representation(self, instance):
-        return PropertyOwnerSerializer(instance, context=self.context).data
-
-
-class PropertyOwnerStatusSerializer(serializers.Serializer):
-    """
-    توقف، ازسرگیری و بایگانی توسط مالک؛ فقط انتقال‌های جدول مصوب (D-10).
-    serializer = PropertyOwnerStatusSerializer(instance=prop, data={"status": "paused"})
-    انتقال نامعتبر: InvalidStatusTransition (پاسخ 409).
-    """
-
-    status = serializers.ChoiceField(choices=("published", "paused", "archived"))
-
-    def validate(self, attrs):
-        validate_status_transition(self.instance, attrs["status"], ACTOR_OWNER)
-        validate_publishable(self.instance, attrs["status"])
-        return attrs
-
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        return _apply_property_status(instance, validated_data["status"])
 
     def to_representation(self, instance):
         return PropertyOwnerSerializer(instance, context=self.context).data
@@ -1230,7 +1243,6 @@ class PropertyAdminSerializer(PropertyOwnerSerializer):
         fields = (*PropertyOwnerSerializer.Meta.fields, "owner_id")
         read_only_fields = fields
 
-    @extend_schema_field(PropertyVerificationAdminSerializer(allow_null=True))
     def get_verification(self, obj):
         verification = getattr(obj, "verification", None)
         if verification is None:
@@ -1250,22 +1262,20 @@ class PropertyAdminStatusSerializer(serializers.ModelSerializer):
         fields = ("status",)
 
     def validate(self, attrs):
-        new_status = attrs.get("status")
-        if new_status is None:
-            raise serializers.ValidationError({"status": "این فیلد الزامی است."})
-        if new_status == "rejected":
-            raise serializers.ValidationError(
-                {
-                    "status": "برای رد اقامتگاه از endpoint تأیید (verification) و با ذکر دلیل استفاده کنید."
-                }
-            )
-        validate_status_transition(self.instance, new_status, ACTOR_ADMIN)
-        validate_publishable(self.instance, new_status)
+        validate_publishable(self.instance, attrs.get("status", self.instance.status))
         return attrs
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        return _apply_property_status(instance, validated_data["status"])
+        publishing = validated_data.get("status") == "published"
+        if publishing and instance.published_at is None:
+            validated_data["published_at"] = timezone.now()
+        instance = super().update(instance, validated_data)
+        if publishing:
+            instance.rental_units.filter(status__in=("draft", "pending_review")).update(
+                status="published"
+            )
+        return instance
 
     def to_representation(self, instance):
         return PropertyAdminSerializer(instance, context=self.context).data

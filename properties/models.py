@@ -330,10 +330,6 @@ class Property(SluggedModel, TimeStampedModel):
                 condition=models.Q(nightly_price__gt=500000),
                 name="property_nightly_price_gt_500000",
             ),
-            models.CheckConstraint(
-                condition=models.Q(status__in=PropertyStatus.values),
-                name="property_status_valid",
-            ),
         )
 
     def __str__(self):
@@ -460,8 +456,8 @@ class RentalUnit(SluggedModel, TimeStampedModel):
     )
     status = models.CharField(
         max_length=20,
-        choices=PropertyStatus.choices,
-        default=PropertyStatus.DRAFT,
+        choices=Property.STATUS_CHOICES,
+        default="draft",
         db_index=True,
         verbose_name="وضعیت",
     )
@@ -491,10 +487,6 @@ class RentalUnit(SluggedModel, TimeStampedModel):
             models.CheckConstraint(
                 condition=(models.Q(floor__isnull=True) | models.Q(floor__gte=0)),
                 name="rental_unit_floor_nonnegative_or_null",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(status__in=PropertyStatus.values),
-                name="rental_unit_status_valid",
             ),
         )
 
@@ -850,16 +842,6 @@ class PropertyRule(models.Model):
     class Meta:
         verbose_name = "قانون ملک"
         verbose_name_plural = "قوانین ملک"
-        constraints = (
-            # MySQL: قید شرط‌دار پشتیبانی نمی‌شود و NULLها در unique یکتا حساب نمی‌شوند؛
-            # پس یک ایندکس تابعی (Coalesce) هر دو حالتِ با و بدون امکانات را پوشش می‌دهد.
-            models.UniqueConstraint(
-                "property_obj",
-                "rule_key",
-                Coalesce("amenity", Value(0), output_field=models.BigIntegerField()),
-                name="unique_property_rule_amenity_or_null",
-            ),
-        )
 
     def __str__(self):
         return f"{self.property_obj} - {self.rule_key}"
@@ -901,12 +883,6 @@ class TimeRule(models.Model):
     class Meta:
         verbose_name = "محدودیت زمانی قانون"
         verbose_name_plural = "محدودیت‌های زمانی قوانین"
-        constraints = (
-            models.CheckConstraint(
-                condition=~models.Q(start_time=models.F("end_time")),
-                name="time_rule_start_ne_end",
-            ),
-        )
 
     def __str__(self):
         return f"{self.rule}"
