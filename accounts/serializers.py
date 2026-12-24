@@ -181,7 +181,11 @@ class ReservationSerializer(serializers.ModelSerializer):
             )
         if start and "starts_at" in attrs and start <= timezone.now():
             raise serializers.ValidationError({"starts_at": "Must be in the future."})
+<<<<<<< HEAD
         if prop and not (prop.status == "published"):
+=======
+        if prop and prop.status != "published":
+>>>>>>> origin/main
             raise serializers.ValidationError(
                 {"property_obj": "Property is not bookable."}
             )

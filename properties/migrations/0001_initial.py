@@ -10,7 +10,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -19,47 +18,174 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
+
             name='Category',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=200, verbose_name='نام طبقه بندی')),
                 ('is_active', models.BooleanField(default=False, verbose_name='وضعیت')),
+
+            name="CancellationPolicy",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("title", models.CharField(max_length=350, verbose_name="عنوان سیاست")),
+                ("description", models.TextField(verbose_name="توضیحات تکمیلی")),
+                (
+                    "is_active",
+                    models.BooleanField(default=False, verbose_name="وضعیت فعالیت"),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True, verbose_name="تاریخ و زمان ثبت"
+                    ),
+                ),
+                (
+                    "updated_at",
+                    models.DateTimeField(
+                        auto_now=True, verbose_name="تاریخ و زمان آخرین بروزرسانی"
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'دسته بندی',
-                'verbose_name_plural': 'مدیریت دسته بندی ها',
+                "verbose_name": "سیاست لغو",
+                "verbose_name_plural": "قوانین لغو رزرو",
             },
         ),
         migrations.CreateModel(
-            name='Country',
+            name="Category",
             fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                (
+                    "name",
+                    models.CharField(max_length=200, verbose_name="نام طبقه بندی"),
+                ),
+                ("is_active", models.BooleanField(default=False, verbose_name="وضعیت")),
+
+            ],
+            options={
+                "verbose_name": "دسته بندی",
+                "verbose_name_plural": "مدیریت دسته بندی ها",
+            },
+        ),
+        migrations.CreateModel(
+            name="Country",
+            fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=60, unique=True, verbose_name='نام کشور')),
                 ('code', models.CharField(max_length=6, unique=True, verbose_name='کد کشور')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                (
+                    "name",
+                    models.CharField(
+                        max_length=60, unique=True, verbose_name="نام کشور"
+                    ),
+                ),
+                (
+                    "code",
+                    models.CharField(max_length=6, unique=True, verbose_name="کد کشور"),
+                ),
+
             ],
             options={
-                'verbose_name': 'کشور',
-                'verbose_name_plural': 'کشور ها',
+                "verbose_name": "کشور",
+                "verbose_name_plural": "کشور ها",
             },
         ),
         migrations.CreateModel(
-            name='County',
+            name="County",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=200, verbose_name='نام شهرستان')),
                 ('code', models.CharField(max_length=6, verbose_name='کد شهرستان')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, verbose_name="نام شهرستان")),
+
             ],
             options={
-                'verbose_name': 'شهرستان/ناحیه',
-                'verbose_name_plural': 'شهرستان ها/ناحیه ها',
+                "verbose_name": "شهرستان/ناحیه",
+                "verbose_name_plural": "شهرستان ها/ناحیه ها",
             },
         ),
         migrations.CreateModel(
-            name='AccommodationType',
+            name="AccommodationType",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='تاریخ آخرین بروزرسانی')),
@@ -70,17 +196,80 @@ class Migration(migrations.Migration):
                 ('description', models.TextField(blank=True, verbose_name='توضیحات')),
                 ('is_active', models.BooleanField(db_index=True, default=True, verbose_name='فعال')),
                 ('sort_order', models.PositiveIntegerField(default=0, verbose_name='ترتیب نمایش')),
-                ('parent', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='children', to='properties.accommodationtype', verbose_name='نوع بالادستی ')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ثبت"),
+                ),
+                (
+                    "updated_at",
+                    models.DateTimeField(
+                        auto_now=True, verbose_name="تاریخ آخرین بروزرسانی"
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=150, verbose_name="نام فارسی")),
+                (
+                    "name_en",
+                    models.CharField(max_length=150, verbose_name="نام انگلیسی"),
+                ),
+                (
+                    "code",
+                    models.SlugField(
+                        max_length=100, unique=True, verbose_name="شناسه پایدار"
+                    ),
+                ),
+                ("description", models.TextField(blank=True, verbose_name="توضیحات")),
+                (
+                    "is_active",
+                    models.BooleanField(
+                        db_index=True, default=True, verbose_name="فعال"
+                    ),
+                ),
+                (
+                    "sort_order",
+                    models.PositiveIntegerField(default=0, verbose_name="ترتیب نمایش"),
+                ),
+                (
+                    "parent",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="children",
+                        to="properties.accommodationtype",
+                        verbose_name="نوع بالادستی ",
+                    ),
+                ),
+
             ],
             options={
-                'verbose_name': 'نوع اقامتگاه',
-                'verbose_name_plural': 'نوع\u200cهای اقامتگاه',
-                'ordering': ('sort_order', 'name', 'id'),
+                "verbose_name": "نوع اقامتگاه",
+                "verbose_name_plural": "نوع\u200cهای اقامتگاه",
+                "ordering": ("sort_order", "name", "id"),
             },
         ),
         migrations.CreateModel(
-            name='AttributeDefinition',
+            name="AttributeDefinition",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='تاریخ آخرین بروزرسانی')),
@@ -89,13 +278,51 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=100, verbose_name='عنوان ویژگی')),
                 ('data_type', models.CharField(choices=[('integer', 'عدد صحیح'), ('decimal', 'عدد اعشاری'), ('text', 'متن'), ('boolean', 'بله / خیر')], max_length=20, verbose_name='نوع مقدار')),
                 ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='created_attribute_definitions', to=settings.AUTH_USER_MODEL, verbose_name='ایجاد کننده')),
-            ],
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ثبت"),
+                ),
+                (
+                    "updated_at",
+                    models.DateTimeField(
+                        auto_now=True, verbose_name="تاریخ آخرین بروزرسانی"
+                    ),
+                ),
+                (
+                    "code",
+                    models.SlugField(
+                        max_length=10, unique=True, verbose_name="شناسه پایدار"
+                    ),
+                ),
+                ("is_active", models.BooleanField(default=True, verbose_name="فعال")),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="created_attribute_definitions",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="ایجاد کننده",
+                    ),
+                ),            ],
             options={
-                'verbose_name': 'تعریف ویژگی ها',
-                'verbose_name_plural': 'تعریف ویژگی ها',
+                "verbose_name": "تعریف ویژگی ها",
+                "verbose_name_plural": "تعریف ویژگی ها",
             },
         ),
         migrations.CreateModel(
+
             name='Amenity',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
@@ -103,43 +330,206 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=50, verbose_name='نام امکانات رفاهی')),
                 ('is_active', models.BooleanField(default=False, verbose_name='وضعیت')),
                 ('category', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='amenities', to='properties.category', verbose_name='طبقه بندی ')),
+
+            name="CancellationRule",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "hours_before_checkin",
+                    models.PositiveIntegerField(
+                        verbose_name="تعداد ساعت های باقی مانده"
+                    ),
+                ),
+                (
+                    "hours_before_checkin_max",
+                    models.PositiveIntegerField(
+                        blank=True, null=True, verbose_name="حداکثر ساعت باقی مانده "
+                    ),
+                ),
+                (
+                    "refund_percentage",
+                    models.DecimalField(
+                        decimal_places=2, max_digits=5, verbose_name="درصد بازگشت وجه"
+                    ),
+                ),
+                (
+                    "charge_first_night",
+                    models.BooleanField(default=False, verbose_name="کسر هزینه شب اول"),
+                ),
+                (
+                    "note",
+                    models.CharField(
+                        max_length=1000,
+                        verbose_name="توضیحات کوتاه برای نمایش در فاکتور",
+                    ),
+                ),
+                (
+                    "priority",
+                    models.PositiveIntegerField(verbose_name="ترتیب برسی قانون"),
+                ),
+                (
+                    "policy",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="rules",
+                        to="properties.cancellationpolicy",
+                        verbose_name="سیاست لغو",
+                    ),
+                ),
             ],
+        ),
+        migrations.CreateModel(
+            name="Amenity",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                (
+                    "name",
+                    models.CharField(max_length=50, verbose_name="نام امکانات رفاهی"),
+                ),
+                ("is_active", models.BooleanField(default=False, verbose_name="وضعیت")),
+                (
+                    "category",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="amenities",
+                        to="properties.category",
+                        verbose_name="طبقه بندی ",
+                    ),
+                ),
+           ],
             options={
-                'verbose_name': 'امکانات رفاهی',
-                'verbose_name_plural': 'مدیریت امکانات رفاهی',
+                "verbose_name": "امکانات رفاهی",
+                "verbose_name_plural": "مدیریت امکانات رفاهی",
             },
         ),
         migrations.CreateModel(
-            name='District',
+            name="District",
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=200, verbose_name='نام بخش')),
                 ('code', models.CharField(max_length=6, verbose_name='کد بخش')),
                 ('county', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='districts', to='properties.county', verbose_name='شهرستان')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, verbose_name="نام بخش")),
+                ("code", models.CharField(max_length=6, verbose_name="کد بخش")),
+                (
+                    "county",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="districts",
+                        to="properties.county",
+                        verbose_name="شهرستان",
+                    ),
+                ),
+
             ],
             options={
-                'verbose_name': 'بخش',
-                'verbose_name_plural': 'بخش ها',
+                "verbose_name": "بخش",
+                "verbose_name_plural": "بخش ها",
             },
         ),
         migrations.CreateModel(
-            name='City',
+            name="City",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=200, verbose_name='نام شهر')),
                 ('code', models.CharField(max_length=6, verbose_name='کد شهر')),
                 ('county', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='cities', to='properties.county', verbose_name='شهرستان')),
                 ('district', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='cities', to='properties.district', verbose_name='بخش')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, verbose_name="نام شهر")),
+                ("code", models.CharField(max_length=6, verbose_name="کد شهر")),
+                (
+                    "county",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="cities",
+                        to="properties.county",
+                        verbose_name="شهرستان",
+                    ),
+                ),
+                (
+                    "district",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="cities",
+                        to="properties.district",
+                        verbose_name="بخش",
+                    ),
+                ),
+
             ],
             options={
-                'verbose_name': 'شهر',
-                'verbose_name_plural': 'شهر ها',
+                "verbose_name": "شهر",
+                "verbose_name_plural": "شهر ها",
             },
         ),
         migrations.CreateModel(
-            name='Property',
+            name="Property",
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='تاریخ ثبت')),
@@ -200,45 +590,149 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
-            name='PropertyLocation',
+            name="PropertyLocation",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('address', models.CharField(blank=True, max_length=350, verbose_name='آدرس تکمیلی')),
-                ('postal_code', models.CharField(max_length=10, verbose_name='کد پستی')),
-                ('latitude', models.DecimalField(decimal_places=6, max_digits=9, verbose_name='عرض جغرافیایی')),
-                ('longitude', models.DecimalField(decimal_places=6, max_digits=9, verbose_name='طول جغرافیایی')),
-                ('city', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='properties', to='properties.city', verbose_name='شهر')),
-                ('property_obj', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='location', to='properties.property', verbose_name='موقعیت مکانی')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "address",
+                    models.CharField(
+                        blank=True, max_length=350, verbose_name="آدرس تکمیلی"
+                    ),
+                ),
+                (
+                    "postal_code",
+                    models.CharField(max_length=10, verbose_name="کد پستی"),
+                ),
+                (
+                    "latitude",
+                    models.DecimalField(
+                        decimal_places=6, max_digits=9, verbose_name="عرض جغرافیایی"
+                    ),
+                ),
+                (
+                    "longitude",
+                    models.DecimalField(
+                        decimal_places=6, max_digits=9, verbose_name="طول جغرافیایی"
+                    ),
+                ),
+                (
+                    "city",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="properties",
+                        to="properties.city",
+                        verbose_name="شهر",
+                    ),
+                ),
+                (
+                    "property_obj",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="location",
+                        to="properties.property",
+                        verbose_name="موقعیت مکانی",
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
-            name='PropertyRule',
+            name="PropertyRule",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('rule_key', models.CharField(choices=[('party', 'مهمانی'), ('smoking', 'سیگار'), ('pets', 'حیوانات خانگی'), ('quiet_hours', 'ساعات سکوت'), ('check_in', 'ورود'), ('check_out', 'خروج'), ('extra_guests', 'مهمان اضافه'), ('visitors', 'مراجعه\u200cکننده'), ('age_restriction', 'محدودیت سنی'), ('filming', 'فیلم\u200cبرداری و عکاسی'), ('event', 'برگزاری مراسم')], max_length=50, verbose_name='نوع قانون')),
-                ('amenity', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='rules', to='properties.amenity', verbose_name='امکانات')),
-                ('property_obj', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='rules', to='properties.property', verbose_name='ملک')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "rule_key",
+                    models.CharField(
+                        choices=[
+                            ("party", "مهمانی"),
+                            ("smoking", "سیگار"),
+                            ("pets", "حیوانات خانگی"),
+                            ("quiet_hours", "ساعات سکوت"),
+                            ("check_in", "ورود"),
+                            ("check_out", "خروج"),
+                            ("extra_guests", "مهمان اضافه"),
+                            ("visitors", "مراجعه\u200cکننده"),
+                            ("age_restriction", "محدودیت سنی"),
+                            ("filming", "فیلم\u200cبرداری و عکاسی"),
+                            ("event", "برگزاری مراسم"),
+                        ],
+                        max_length=50,
+                        verbose_name="نوع قانون",
+                    ),
+                ),
+                (
+                    "amenity",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="rules",
+                        to="properties.amenity",
+                        verbose_name="امکانات",
+                    ),
+                ),
+                (
+                    "property_obj",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="rules",
+                        to="properties.property",
+                        verbose_name="ملک",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'قانون ملک',
-                'verbose_name_plural': 'قوانین ملک',
+                "verbose_name": "قانون ملک",
+                "verbose_name_plural": "قوانین ملک",
             },
         ),
         migrations.CreateModel(
-            name='PermissionRule',
+            name="PermissionRule",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('allowed', models.BooleanField(default=False, verbose_name='مجوز')),
-                ('rule', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='permission', to='properties.propertyrule', verbose_name='قانون')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("allowed", models.BooleanField(default=False, verbose_name="مجوز")),
+                (
+                    "rule",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="permission",
+                        to="properties.propertyrule",
+                        verbose_name="قانون",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'مجوز قانون',
-                'verbose_name_plural': 'مجوز قوانین',
+                "verbose_name": "مجوز قانون",
+                "verbose_name_plural": "مجوز قوانین",
             },
         ),
         migrations.CreateModel(
-            name='PropertyVerification',
+            name="PropertyVerification",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('status', models.CharField(choices=[('unverified', 'تاییدنشده'), ('pending', 'در انتظار بررسی'), ('verified', 'تاییدشده'), ('rejected', 'ردشده')], max_length=20, verbose_name='وضعیت تایید')),
                 ('verified_at', models.DateTimeField(blank=True, null=True, verbose_name='تاریخ و زمان تأیید')),
@@ -247,46 +741,174 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='تاریخ و زمان ثبت')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='تاریخ و زمان آخرین بروزرسانی')),
                 ('property_obj', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='verification', to='properties.property', verbose_name='اقامتگاه')),
-                ('verified_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='property_verifications_verified', to=settings.AUTH_USER_MODEL, verbose_name='تأییدکننده')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("unverified", "تاییدنشده"),
+                            ("pending", "در انتظار بررسی"),
+                            ("verified", "تاییدشده"),
+                            ("rejected", "ردشده"),
+                        ],
+                        max_length=20,
+                        verbose_name="وضعیت تایید",
+                    ),
+                ),
+                (
+                    "verified_at",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="تاریخ و زمان تأیید"
+                    ),
+                ),
+                (
+                    "rejection_reason",
+                    models.TextField(
+                        blank=True, max_length=1000, null=True, verbose_name="دلیل رد "
+                    ),
+                ),
+                (
+                    "admin_note",
+                    models.TextField(
+                        blank=True,
+                        max_length=1000,
+                        null=True,
+                        verbose_name="یادداشت مدیر",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True, verbose_name="تاریخ و زمان ثبت"
+                    ),
+                ),
+                (
+                    "updated_at",
+                    models.DateTimeField(
+                        auto_now=True, verbose_name="تاریخ و زمان آخرین بروزرسانی"
+                    ),
+                ),
+                (
+                    "property_obj",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="verification",
+                        to="properties.property",
+                        verbose_name="اقامتگاه",
+                    ),
+                ),
+
             ],
             options={
-                'verbose_name': 'وضعیت تایید ملک',
-                'verbose_name_plural': 'وضعیت های تایید ملک',
-                'ordering': ('-created_at',),
+                "verbose_name": "وضعیت تایید ملک",
+                "verbose_name_plural": "وضعیت های تایید ملک",
+                "ordering": ("-created_at",),
             },
         ),
         migrations.CreateModel(
-            name='Province',
+            name="Province",
             fields=[
+
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('slug', models.SlugField(allow_unicode=True, blank=True, max_length=255, unique=True, verbose_name='اسلاگ')),
                 ('name', models.CharField(max_length=200, verbose_name='نام استان')),
                 ('code', models.CharField(max_length=6, verbose_name='کد استان')),
-                ('country', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='provinces', to='properties.country', verbose_name='کشور')),
+
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, verbose_name="نام استان")),
+                ("code", models.CharField(max_length=6, verbose_name="کد استان")),
+                (
+                    "country",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="provinces",
+                        to="properties.country",
+                        verbose_name="کشور",
+                    ),
+                ),
+
             ],
             options={
-                'verbose_name': 'استان/ایالت',
-                'verbose_name_plural': 'استان ها / ایالت ها',
+                "verbose_name": "استان/ایالت",
+                "verbose_name_plural": "استان ها / ایالت ها",
             },
         ),
         migrations.AddField(
-            model_name='county',
-            name='province',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='counties', to='properties.province', verbose_name='استان'),
+            model_name="county",
+            name="province",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="counties",
+                to="properties.province",
+                verbose_name="استان",
+            ),
         ),
         migrations.AddField(
-            model_name='city',
-            name='province',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='cities', to='properties.province', verbose_name='استان'),
+            model_name="city",
+            name="province",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="cities",
+                to="properties.province",
+                verbose_name="استان",
+            ),
         ),
         migrations.CreateModel(
-            name='QuantityRule',
+            name="QuantityRule",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('value', models.PositiveIntegerField(blank=True, null=True, verbose_name='تعداد مجاز')),
-                ('rule', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='quantity', to='properties.propertyrule', verbose_name='قانون')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "value",
+                    models.PositiveIntegerField(
+                        blank=True, null=True, verbose_name="تعداد مجاز"
+                    ),
+                ),
+                (
+                    "rule",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="quantity",
+                        to="properties.propertyrule",
+                        verbose_name="قانون",
+                    ),
+                ),
             ],
             options={
+
                 'verbose_name': 'محدودیت تعدادی قانون',
                 'verbose_name_plural': 'محدودیت\u200cهای تعدادی قوانین',
             },
@@ -385,21 +1007,75 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=200, verbose_name='نام دهستان')),
                 ('code', models.CharField(max_length=6, verbose_name='کد دهستان')),
                 ('district', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='rural_districts', to='properties.district', verbose_name='بخش')),
-            ],
-            options={
-                'verbose_name': 'دهستان/روستا',
-                'verbose_name_plural': 'دهستان ها/روستا ها',
+                "verbose_name": "مجوز قانون",
+                "verbose_name_plural": "مجوز قوانین",
             },
         ),
         migrations.CreateModel(
-            name='TimeRule',
+            name="RuralDistrict",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('start_time', models.TimeField()),
-                ('end_time', models.TimeField()),
-                ('rule', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='time', to='properties.propertyrule', verbose_name='قانون')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "slug",
+                    models.SlugField(
+                        allow_unicode=True,
+                        blank=True,
+                        unique=True,
+                        verbose_name="اسلاگ",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, verbose_name="نام دهستان")),
+                ("code", models.CharField(max_length=6, verbose_name="کد دهستان")),
+                (
+                    "district",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="rural_districts",
+                        to="properties.district",
+                        verbose_name="بخش",
+                    ),
+                ),
+
             ],
             options={
+                "verbose_name": "دهستان/روستا",
+                "verbose_name_plural": "دهستان ها/روستا ها",
+            },
+        ),
+        migrations.CreateModel(
+            name="TimeRule",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("start_time", models.TimeField()),
+                ("end_time", models.TimeField()),
+                (
+                    "rule",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="time",
+                        to="properties.propertyrule",
+                        verbose_name="قانون",
+                    ),
+                ),
+            ],
+            options={
+
                 'verbose_name': 'محدودیت زمانی قانون',
                 'verbose_name_plural': 'محدودیت\u200cهای زمانی قوانین',
             },
@@ -537,5 +1213,103 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='timerule',
             constraint=models.CheckConstraint(condition=models.Q(('start_time', models.F('end_time')), _negated=True), name='time_rule_start_ne_end'),
+
+                "verbose_name": "",
+                "verbose_name_plural": "",
+            },
+        ),
+        migrations.CreateModel(
+            name="PropertyImage",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "image",
+                    models.ImageField(
+                        upload_to="properties/images/", verbose_name="تصویر"
+                    ),
+                ),
+                (
+                    "alt_text",
+                    models.CharField(
+                        blank=True, max_length=255, verbose_name="متن جایگزین"
+                    ),
+                ),
+                (
+                    "is_cover",
+                    models.BooleanField(default=False, verbose_name="تصویر اصلی"),
+                ),
+                (
+                    "order",
+                    models.PositiveIntegerField(default=0, verbose_name="ترتیب نمایش"),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ثبت"),
+                ),
+                (
+                    "updated_at",
+                    models.DateTimeField(
+                        auto_now=True, verbose_name="تاریخ اخرین بروزرسانی"
+                    ),
+                ),
+                (
+                    "property_obj",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="images",
+                        to="properties.property",
+                        verbose_name="اقامتگاه",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "تصویر ملک",
+                "verbose_name_plural": "تصاویر ملک\u200cها",
+                "ordering": ("order", "id"),
+                "constraints": [
+                    models.UniqueConstraint(
+                        condition=models.Q(("is_cover", True)),
+                        fields=("property_obj",),
+                        name="unique_cover_per_property",
+                    )
+                ],
+            },
+        ),
+        migrations.AddConstraint(
+            model_name="propertyrule",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("amenity__isnull", False)),
+                fields=("property_obj", "rule_key", "amenity"),
+                name="unique_rule_per_property_amenity",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="propertyrule",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("amenity__isnull", True)),
+                fields=("property_obj", "rule_key"),
+                name="unique_general_rule_per_property",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="province",
+            constraint=models.UniqueConstraint(
+                fields=("country", "code"), name="unique_province_code_per_country"
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="county",
+            constraint=models.UniqueConstraint(
+                fields=("province", "code"), name="unique_county_code_per_province"
+            ),
+
         ),
     ]
