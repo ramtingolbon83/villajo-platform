@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
@@ -46,17 +47,18 @@ def make_property(owner, title="Test Villa", **extra):
         "description": "desc",
         "accommodation_type": accommodation_type,
         "max_guests": 4,
-        "bedrooms": 2,
-        "beds": 3,
+        "bathrooms": 1,
+        "toilets": 1,
         "building_area": 100,
         "land_area": 200,
-        "nightly_price": 1000,
+        "nightly_price": Decimal("600000.00"),
         "status": "published",
-        "is_active": True,
     }
 
     values.update(extra)
     return Property.objects.create(**values)
+
+
 def results(response):
     """Works with or without pagination."""
     data = response.data
@@ -403,10 +405,12 @@ class ReservationApiTests(BaseApiTest):
         self.property.save()
         self.assertEqual(self.book().status_code, 400)
 
-    def test_cannot_book_inactive_property(self):
-        self.property.is_active = False
-        self.property.save()
-        self.assertEqual(self.book().status_code, 400)
+    def test_cannot_book_paused_or_suspended_property(self):
+        for status in ("paused", "suspended"):
+            with self.subTest(status=status):
+                self.property.status = status
+                self.property.save()
+                self.assertEqual(self.book().status_code, 400)
 
     def test_cannot_exceed_capacity(self):
         self.assertEqual(self.book(guests=99).status_code, 400)
