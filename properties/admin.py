@@ -86,9 +86,7 @@ class PriceHistoryAdminMixin:
 # ---------------------------------------------------------------------
 class PropertyImageInline(admin.TabularInline):
     model = PropertyImage
-
     form = PropertyImageAdminForm
-
     extra = 0
     fields = ("image_preview", "image", "alt_text", "is_cover", "order")
     readonly_fields = ("image_preview",)
@@ -133,7 +131,6 @@ class PropertyVerificationInline(StackedInline):
     max_num = 1
     can_delete = False
     extra = 0
-
     fields = (
         "status",
         "verified_at",
@@ -151,9 +148,6 @@ class PropertyVerificationInline(StackedInline):
         "created_at",
         "updated_at",
     )
-
-    readonly_fields = ("created_at", "updated_at")
-
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -197,7 +191,6 @@ class AccommodationTypeAttributeInline(admin.TabularInline):
     fields = ("attribute_definition", "is_required", "required_from", "sort_order")
 
 
-
 class PropertyAttributeValueInline(admin.TabularInline):
     model = PropertyAttributeValue
     extra = 0
@@ -209,23 +202,6 @@ class PropertyAttributeValueInline(admin.TabularInline):
         "text_value",
         "boolean_value",
     )
-
-
-
-
-
-class PropertyAttributeValueInline(admin.TabularInline):
-    model = PropertyAttributeValue
-    extra = 0
-    autocomplete_fields = ("attribute_definition",)
-    fields = (
-        "attribute_definition",
-        "integer_value",
-        "decimal_value",
-        "text_value",
-        "boolean_value",
-    )
-
 
 
 # ---------------------------------------------------------------------
@@ -286,12 +262,8 @@ class RentalUnitTypeAdmin(ModelAdmin):
 
 
 @admin.register(RentalUnit)
-
 class RentalUnitAdmin(PriceHistoryAdminMixin, ModelAdmin):
     history_parent_field = "rental_unit"
-
-class RentalUnitAdmin(ModelAdmin):
-
     list_display = (
         "title",
         "property",
@@ -366,7 +338,6 @@ class PropertyAdmin(PriceHistoryAdminMixin, ModelAdminJalaliMixin, ModelAdmin):
     )
     list_filter = ("accommodation_type", "status")
     search_fields = ("title", "description", "slug", "public_id", "owner__email")
-
     # status/published_at فقط از مسیر API (جدول انتقال D-10 + validate_publishable +
     # _apply_property_status) تغییر می‌کنند؛ ادمین فقط نمایش می‌دهد.
     readonly_fields = (
@@ -376,9 +347,6 @@ class PropertyAdmin(PriceHistoryAdminMixin, ModelAdminJalaliMixin, ModelAdmin):
         "created_at",
         "updated_at",
     )
-
-    readonly_fields = ("public_id", "created_at", "updated_at")
-
     fieldsets = (
         (
             "اطلاعات هویتی",
@@ -478,18 +446,6 @@ class CityAdmin(ModelAdmin):
     list_select_related = ("province", "county", "district")
 
 
-
-@admin.register(PropertyLocation)
-class PropertyLocationAdmin(ModelAdmin):
-    list_display = ("property_obj", "city", "postal_code", "latitude", "longitude")
-    search_fields = ("property_obj__title", "postal_code", "city__name")
-    autocomplete_fields = ("property_obj", "city")
-    list_select_related = ("property_obj", "city")
-
-
-
-
-
 @admin.register(PropertyLocation)
 class PropertyLocationAdmin(ModelAdmin):
     list_display = ("property_obj", "city", "postal_code", "latitude", "longitude")
@@ -519,9 +475,7 @@ class AmenityAdmin(ModelAdmin):
 
 @admin.register(PropertyImage)
 class PropertyImageAdmin(ModelAdmin):
-
     form = PropertyImageAdminForm
-
     list_display = (
         "image_label",
         "property_obj",
@@ -620,7 +574,6 @@ class PropertyVerificationAdmin(ModelAdmin):
     )
     list_filter = ("status", "created_at")
     search_fields = ("property_obj__title", "verified_by__email", "rejection_reason")
-
     list_select_related = ("property_obj", "verified_by")
     # فقط `admin_note` قابل ویرایش است؛ بقیه‌ی فیلدها فقط از API (با قفل ردیف و
     # validate_verification_editable) تغییر می‌کنند.
@@ -633,18 +586,12 @@ class PropertyVerificationAdmin(ModelAdmin):
         "created_at",
         "updated_at",
     )
-
-    autocomplete_fields = ("property_obj",)
-    raw_id_fields = ("verified_by",)
-    list_select_related = ("property_obj", "verified_by")
-    readonly_fields = ("created_at", "updated_at")
     fieldsets = (
         ("اطلاعات ملک", {"fields": ("property_obj",)}),
         ("وضعیت تأیید", {"fields": ("status", "verified_at", "verified_by")}),
         ("دلیل رد و یادداشت", {"fields": ("rejection_reason", "admin_note")}),
         ("تاریخ‌ها", {"fields": ("created_at", "updated_at")}),
     )
-
 
     def has_add_permission(self, request):
         return False
@@ -678,7 +625,6 @@ class PropertyPriceHistoryAdmin(ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
-
 
 
 # ---------------------------------------------------------------------
