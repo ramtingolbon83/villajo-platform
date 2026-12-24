@@ -22,6 +22,7 @@ from .models import (
     PropertyAttributeValue,
     PropertyImage,
     PropertyLocation,
+    PropertyPriceHistory,
     PropertyRule,
     PropertyVerification,
     Province,
@@ -330,6 +331,11 @@ class PropertyLocationPublicSerializer(serializers.ModelSerializer):
     def get_longitude(self, obj):
         return round(float(obj.longitude), PUBLIC_COORD_PRECISION)
 
+class AttributeDefinitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AttributeDefinition
+        fields = ("id", "code", "name", "data_type")
+        read_only_fields = fields
 
 class PropertyLocationSerializer(serializers.ModelSerializer):
     """مالک/ادمین: خواندن و نوشتن کامل."""
@@ -345,7 +351,7 @@ class PropertyLocationSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-        model = PropertyLocation
+        model = AccommodationTypeAttribute
         fields = (
             "city",
             "city_detail",
@@ -460,6 +466,15 @@ class PropertyRuleSerializer(serializers.ModelSerializer):
             data["value"] = sub.value if sub else None
         return data
 
+# ==================================================
+#                     Location
+# ==================================================
+class PropertyLocationPublicSerializer(serializers.ModelSerializer):
+    """عمومی: بدون آدرس و کد پستی، مختصات تقریبی."""
+
+    city = CityBriefSerializer(read_only=True)
+    latitude = serializers.SerializerMethodField()
+    longitude = serializers.SerializerMethodField()
 
 # ==================================================
 #                Cancellation policy
@@ -624,6 +639,7 @@ class PropertyVerificationAdminSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+        read_only_fields = ("id",)
 
     def validate(self, attrs):
         status = attrs.get("status", getattr(self.instance, "status", None))
@@ -689,6 +705,119 @@ class RentalUnitPublicSerializer(serializers.ModelSerializer):
         items = [a for a in obj.amenities.all() if a.is_active]
         return AmenitySerializer(items, many=True, context=self.context).data
 
+    def validate(self, attrs):
+        return validate_cancellation_hours_range(attrs)
+
+
+class CancellationPolicySerializer(serializers.ModelSerializer):
+    """
+    ساخت: serializer.save(property_obj=property)
+    ویرایش rules به صورت جایگزینی کامل است (در صورت ارسال).
+    """
+
+    rules = CancellationRuleSerializer(many=True, allow_empty=False)
+
+    class Meta:
+        model = CancellationPolicy
+        fields = ("id", "slug", "title", "description", "is_active", "rules")
+        read_only_fields = ("id", "slug")
+
+    def validate_rules(self, rules):
+        return validate_unique_priorities(rules)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        rules = validated_data.pop("rules")
+        policy = CancellationPolicy.objects.create(**validated_data)
+        CancellationRule.objects.bulk_create(
+            CancellationRule(policy=policy, **r) for r in rules
+        )
+        return policy
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        rules = validated_data.pop("rules", None)
+        validated_data.pop("property_obj", None)  # انتقال سیاست بین اقامتگاه‌ها ممنوع
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if rules is not None:
+            instance.rules.all().delete()
+            CancellationRule.objects.bulk_create(
+                CancellationRule(policy=instance, **r) for r in rules
+            )
+        return instance
+
+
+# ==================================================
+#                 Dynamic attributes
+# ==================================================
+_COLUMN_BY_TYPE = {
+    AttributeDataType.INTEGER: "integer_value",
+    AttributeDataType.DECIMAL: "decimal_value",
+    AttributeDataType.TEXT: "text_value",
+    AttributeDataType.BOOLEAN: "boolean_value",
+}
+_VALUE_COLUMNS = tuple(_COLUMN_BY_TYPE.values())
+
+
+def _read_attribute_value(obj):
+    column = _COLUMN_BY_TYPE.get(obj.attribute_definition.data_type)
+    value = getattr(obj, column) if column else None
+    return str(value) if isinstance(value, Decimal) else value
+
+
+class PropertyAttributeValueSerializer(serializers.ModelSerializer):
+    """
+    ورودی : {"attribute": "<code>", "value": ...}
+    خروجی  : {"attribute": "<code>", "name": "...", "data_type": "...", "value": ...}
+    select_related('attribute_definition') لازم است.
+    """
+
+    attribute = serializers.SlugRelatedField(
+        source="attribute_definition",
+        slug_field="code",
+        queryset=AttributeDefinition.objects.filter(is_active=True),
+    )
+    name = serializers.CharField(source="attribute_definition.name", read_only=True)
+    data_type = serializers.CharField(
+        source="attribute_definition.data_type", read_only=True
+    )
+    value = serializers.JSONField(write_only=True)
+
+    class Meta:
+        model = PropertyAttributeValue
+        fields = ("attribute", "name", "data_type", "value")
+
+    def validate(self, attrs):
+        definition = attrs["attribute_definition"]
+        coerced = coerce_attribute_value(definition.data_type, attrs.pop("value"))
+        attrs.update({col: None for col in _VALUE_COLUMNS})
+        attrs[_COLUMN_BY_TYPE[definition.data_type]] = coerced
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["value"] = _read_attribute_value(instance)
+        return data
+
+
+def _replace_attribute_values(property_obj, items):
+    keep = [i["attribute_definition"].pk for i in items]
+    property_obj.attribute_values.exclude(attribute_definition_id__in=keep).delete()
+    for item in items:
+        PropertyAttributeValue.objects.update_or_create(
+            property_obj=property_obj,
+            attribute_definition=item["attribute_definition"],
+            defaults={col: item[col] for col in _VALUE_COLUMNS},
+        )
+
+
+# ==================================================
+#                   Verification
+# ==================================================
+class PropertyVerificationOwnerSerializer(serializers.ModelSerializer):
+    """مالک: فقط وضعیت و دلیل رد. بدون admin_note و verified_by."""
 
 class RentalUnitOwnerSerializer(serializers.ModelSerializer):
     """

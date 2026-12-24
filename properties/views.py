@@ -99,6 +99,10 @@ def with_detail_relations(queryset):
         ),
     )
 
+# اکشن‌های تغییر وضعیت عمداً IsPropertyEditable ندارند: برای اقامتگاه suspended/archived
+# باید جدول وضعیت‌ها (409 invalid_status_transition) تصمیم بگیرد، نه یک 403 زودهنگام.
+# ویرایش محتوا (update/partial_update) همچنان زیر IsPropertyEditable است.
+STATUS_ACTION_PERMISSIONS = (IsOwnerRole, IsPropertyOwner)
 
 def parse_uuid(value, field="property"):
     try:
@@ -140,6 +144,11 @@ class ReferenceViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = (AllowAny,)
 
+def parse_uuid(value, field="property"):
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        raise ValidationError({field: "شناسه نامعتبر است."}) from None
 
 class CountryViewSet(ReferenceViewSet):
     queryset = Country.objects.order_by("name", "id")

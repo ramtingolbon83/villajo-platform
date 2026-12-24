@@ -36,8 +36,32 @@ class IsAdminOrReadOnly(BasePermission):
     """داده‌های پایه (امکانات، دسته‌بندی، نوع‌ها، مکان‌ها): همه می‌خوانند، فقط ادمین می‌نویسد."""
 
     def has_permission(self, request, view):
-        return request.method in SAFE_METHODS or is_admin(request.user)
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and getattr(user, "role", None) == Account.Role.OWNER
+        )
 
+
+# ---------- object-level ----------
+class IsPropertyOwner(BasePermission):
+    """سخت‌گیرانه (حتی برای خواندن): endpointهای «اقامتگاه‌های من» و زیرمجموعه‌هایشان."""
+
+    message = "شما مالک این اقامتگاه نیستید."
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(self, request, view, obj):
+        prop = get_property(obj)
+        return prop is not None and prop.owner_id == request.user.id
+
+
+class IsPropertyEditable(BasePermission):
+    """نوشتن روی اقامتگاه‌های suspended/archived ممنوع است (ادمین مستثنی)."""
+
+    message = "ویرایش اقامتگاه در وضعیت فعلی مجاز نیست."
 
 class IsAdmin(BasePermission):
     message = "دسترسی فقط برای مدیران سایت مجاز است."

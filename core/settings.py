@@ -1,10 +1,3 @@
-"""
-Django settings for core project (hardened).
-
-Required in production (.env): DJANGO_SECRET_KEY, JWT_SIGNING_KEY, DJANGO_ALLOWED_HOSTS,
-DB_*, CORS_ALLOWED_ORIGINS, CSRF_TRUSTED_ORIGINS, REDIS_URL, EMAIL_*, DJANGO_ADMIN_URL.
-Check before every deploy:  python manage.py check --deploy
-"""
 
 import os
 import warnings
@@ -34,6 +27,7 @@ def env_bool(name, default=False):
     }
 
 
+
 def env_list(name):
     return [
         item.strip() for item in os.environ.get(name, "").split(",") if item.strip()
@@ -45,6 +39,23 @@ def env_int(name, default):
         return int(os.environ.get(name, default))
     except ValueError:
         raise ImproperlyConfigured(f"{name} must be an integer.") from None
+
+
+
+
+
+def env_list(name):
+    return [
+        item.strip() for item in os.environ.get(name, "").split(",") if item.strip()
+    ]
+
+
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        raise ImproperlyConfigured(f"{name} must be an integer.") from None
+
 
 
 # ==================================================
@@ -470,6 +481,25 @@ REST_FRAMEWORK = {
         "register": "10/hour",
         "password_reset": "5/hour",
         "upload": "60/hour",
+
+    },
+    "NUM_PROXIES": NUM_PROXIES,
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Villajo API",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": (
+        ["rest_framework.permissions.AllowAny"]
+        if DEBUG
+        else ["rest_framework.permissions.IsAdminUser"]
+    ),
+    # نام‌گذاری صریح enumهای «status» تا برخورد نام در schema پیش نیاید
+    "ENUM_NAME_OVERRIDES": {
+        "PropertyStatusEnum": "properties.models.PropertyStatus",
+        "VerificationStatusEnum": "properties.models.VerificationStatus",
+        "PropertyOwnerActionEnum": ["published", "paused", "archived"],
+
     },
     "NUM_PROXIES": NUM_PROXIES,
 }

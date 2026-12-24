@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
@@ -50,7 +51,11 @@ def make_property(owner, title="Test Villa", **extra):
         "toilets": 1,
         "building_area": 100,
         "land_area": 200,
+
+        "nightly_price": Decimal("600000.00"),
+
         "nightly_price": 600000,
+
         "status": "published",
     }
 
@@ -404,10 +409,19 @@ class ReservationApiTests(BaseApiTest):
         self.property.save()
         self.assertEqual(self.book().status_code, 400)
 
+
+    def test_cannot_book_paused_or_suspended_property(self):
+        for status in ("paused", "suspended"):
+            with self.subTest(status=status):
+                self.property.status = status
+                self.property.save()
+                self.assertEqual(self.book().status_code, 400)
+
     def test_cannot_book_paused_property(self):
         self.property.status = "paused"
         self.property.save()
         self.assertEqual(self.book().status_code, 400)
+
 
     def test_cannot_exceed_capacity(self):
         self.assertEqual(self.book(guests=99).status_code, 400)

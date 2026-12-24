@@ -9,6 +9,8 @@ from django.core.validators import (
     validate_slug,
 )
 from django.db import IntegrityError, models, transaction
+from django.db.models import Value
+from django.db.models.functions import Coalesce
 from django.utils.text import slugify
 
 from accounts.models import TimeStampedModel
@@ -115,6 +117,16 @@ class VerificationStatus(models.TextChoices):
 """Types of general rules definable for a property."""
 
 
+class PropertyStatus(models.TextChoices):
+    DRAFT = "draft", "پیش نویس"
+    PENDING_REVIEW = "pending_review", "در انتظار بررسی"
+    PUBLISHED = "published", "منتشر شده"
+    REJECTED = "rejected", "رد شده"
+    PAUSED = "paused", "متوقف شده"
+    SUSPENDED = "suspended", "تعلیق شده"
+    ARCHIVED = "archived", "بایگانی شده"
+
+
 class GeneralRule(models.TextChoices):
     PARTY = "party", "مهمانی"
     SMOKING = "smoking", "سیگار"
@@ -211,16 +223,6 @@ class AccommodationType(SluggedModel, TimeStampedModel):
 #     Key Accommodation Information
 # ==================================================
 class Property(SluggedModel, TimeStampedModel):
-    STATUS_CHOICES = (
-        ("draft", "پیش نویس"),
-        ("pending_review", "در انتظار بررسی"),
-        ("published", "منتشر شده"),
-        ("rejected", "رد شده"),
-        ("paused", "متوقف شده"),
-        ("suspended", "تعلیق شده"),
-        ("archived", "بایگانی شده"),
-    )
-
     # Ownership
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -286,8 +288,8 @@ class Property(SluggedModel, TimeStampedModel):
     # Lifecycle
     status = models.CharField(
         max_length=30,
-        choices=STATUS_CHOICES,
-        default="draft",
+        choices=PropertyStatus.choices,
+        default=PropertyStatus.DRAFT,
         db_index=True,
         verbose_name="وضعیت اقامتگاه",
     )
@@ -490,6 +492,75 @@ class RentalUnit(SluggedModel, TimeStampedModel):
 
     def __str__(self):
         return self.title
+
+
+class PropertyPriceHistory(models.Model):
+    property = models.ForeignKey(
+        Property,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="price_history",
+        verbose_name="اقامتگاه",
+    )
+    rental_unit = models.ForeignKey(
+        RentalUnit,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="price_history",
+        verbose_name="واحد اقامتگاه",
+    )
+    old_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        verbose_name="قیمت قبلی (تومان)",
+    )
+    new_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        verbose_name="قیمت جدید (تومان)",
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="property_price_changes",
+        verbose_name="تغییردهنده",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="تاریخ ثبت تغییر",
+    )
+
+    class Meta:
+        verbose_name = "تاریخچه قیمت"
+        verbose_name_plural = "تاریخچه قیمت‌ها"
+        ordering = ("-created_at", "-id")
+        constraints = (
+            models.CheckConstraint(
+                condition=(
+                    models.Q(property__isnull=False, rental_unit__isnull=True)
+                    | models.Q(property__isnull=True, rental_unit__isnull=False)
+                ),
+                name="prop_price_hist_xor_parent",
+            ),
+        )
+        indexes = (
+            models.Index(
+                fields=("property", "-created_at"),
+                name="prop_price_hist_prop_idx",
+            ),
+            models.Index(
+                fields=("rental_unit", "-created_at"),
+                name="prop_price_hist_unit_idx",
+            ),
+        )
+
+    def __str__(self):
+        target = self.property_id or self.rental_unit_id
+        return f"{target}: {self.old_price} -> {self.new_price}"
 
 
 # ===================================================
@@ -985,6 +1056,12 @@ class PropertyVerification(models.Model):
         verbose_name = "وضعیت تایید ملک"
         verbose_name_plural = "وضعیت های تایید ملک"
         ordering = ("-created_at",)
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(status__in=VerificationStatus.values),
+                name="property_verification_status_valid",
+            ),
+        )
 
     def __str__(self):
         return f"{self.property_obj}-{self.get_status_display()}"
@@ -1002,7 +1079,7 @@ class AttributeDataType(models.TextChoices):
 
 class AttributeDefinition(TimeStampedModel):
     code = models.SlugField(
-        max_length=10, unique=True, allow_unicode=False, verbose_name="شناسه پایدار"
+        max_length=100, unique=True, allow_unicode=False, verbose_name="شناسه پایدار"
     )
     is_active = models.BooleanField(default=True, verbose_name="فعال")
     created_by = models.ForeignKey(
