@@ -14,7 +14,7 @@ from .models import (
 
 @receiver(post_delete, sender=PropertyImage)
 def delete_image_file_after_commit(sender, instance, **kwargs):
-    
+
     name, storage = instance.image.name, instance.image.storage
     if name:
         transaction.on_commit(lambda: storage.delete(name), robust=True)
@@ -23,7 +23,7 @@ def delete_image_file_after_commit(sender, instance, **kwargs):
 @receiver(pre_delete, sender=Property)
 @receiver(pre_delete, sender=RentalUnit)
 def delete_exclusive_children_first(sender, instance, **kwargs):
-    
+
     if sender is Property:
         PropertyImage.objects.filter(property_obj=instance).delete()
         PropertyPriceHistory.objects.filter(property=instance).delete()
@@ -34,5 +34,5 @@ def delete_exclusive_children_first(sender, instance, **kwargs):
 
 @receiver(pre_delete, sender=Amenity)
 def delete_amenity_rules_first(sender, instance, **kwargs):
-    
+
     PropertyRule.objects.filter(amenity=instance).delete()
