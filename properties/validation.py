@@ -2,13 +2,14 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
-from rest_framework import serializers
+from rest_framework import exceptions, serializers, status
 
 from .models import (
     AccommodationTypeAttribute,
     AttributeDataType,
     GeneralRule,
     PropertyImage,
+    PropertyStatus,
     VerificationStatus,
 )
 
@@ -21,6 +22,8 @@ MAX_ATTRIBUTE_TEXT = 2000
 
 LOCKED_STATUSES = {"suspended", "archived"}  # مالک اجازه‌ی ویرایش ندارد
 SUBMITTABLE_STATUSES = {"draft", "rejected"}
+# توقف‌شده هم شامل است، وگرنه مالک با «توقف ← ویرایش ← ازسرگیری» تأیید را دور می‌زند
+REVERIFY_STATUSES = {"published", "paused"}
 
 KIND_PERMISSION, KIND_TIME, KIND_QUANTITY = "permission", "time", "quantity"
 
@@ -116,11 +119,6 @@ def validate_rule_payload(attrs):
     if kind == KIND_TIME and attrs["start_time"] == attrs["end_time"]:
         raise _error("ساعت پایان نمی‌تواند با ساعت شروع برابر باشد.", "end_time")
     return attrs
-
-
-def validate_rule_key_unchanged(instance, new_key):
-    if new_key != instance.rule_key:
-        raise _error("نوع قانون قابل تغییر نیست.", "rule_key")
 
 
 def validate_property_rules(rules, amenity_ids):
@@ -279,8 +277,11 @@ def validate_submittable(prop):
         raise serializers.ValidationError(errors)
 
 
-def validate_rejection_reason(status, reason):
-    if status == VerificationStatus.REJECTED and not (reason or "").strip():
+def validate_rejection_reason(verification_status, reason):
+    if (
+        verification_status == VerificationStatus.REJECTED
+        and not (reason or "").strip()
+    ):
         raise _error("برای رد کردن، ذکر دلیل الزامی است.", "rejection_reason")
 
 
@@ -290,3 +291,112 @@ def validate_publishable(prop, new_status):
     verification = getattr(prop, "verification", None)
     if verification is None or verification.status != VerificationStatus.VERIFIED:
         raise _error("انتشار فقط برای اقامتگاه تاییدشده مجاز است.", "status")
+
+
+def validate_verification_editable(verification, attrs):
+    """
+    نتیجه‌ی بررسی (status و rejection_reason) فقط وقتی قابل تغییر است که اقامتگاه در
+    pending_review باشد؛ یادداشت ادمین (admin_note) همیشه آزاد است. فقط تغییرِ واقعی مقدار
+    مسدود می‌شود، پس ارسال دوباره‌ی همان مقدار خطا نمی‌دهد.
+    برای جلوگیری از نمایش اقامتگاه منتشرشده مسیر استاندارد «تعلیق» است، نه برگرداندن تأییدیه.
+    """
+    if verification.property_obj.status == "pending_review":
+        return
+    for field in ("status", "rejection_reason"):
+        if field in attrs and attrs[field] != getattr(verification, field):
+            raise InvalidStatusTransition(
+                "نتیجه‌ی بررسی فقط برای اقامتگاه «در انتظار بررسی» قابل تغییر است؛ "
+                "برای جلوگیری از نمایش اقامتگاه منتشرشده، آن را تعلیق کنید."
+            )
+
+
+# ==================================================
+#            Status transitions (D-10, PROP-010)
+# ==================================================
+ACTOR_OWNER, ACTOR_ADMIN, ACTOR_SYSTEM = "owner", "admin", "system"
+_OWNER = {ACTOR_OWNER}
+_ADMIN = {ACTOR_ADMIN}
+_OWNER_ADMIN = {ACTOR_OWNER, ACTOR_ADMIN}
+
+# (از وضعیت، به وضعیت) -> بازیگران مجاز؛ خارج از جدول = 409 Conflict
+STATUS_TRANSITIONS = {
+    # ارسال برای بررسی و نتیجه‌ی آن
+    ("draft", "pending_review"): _OWNER,
+    ("rejected", "pending_review"): _OWNER,
+    ("pending_review", "published"): _ADMIN,
+    ("pending_review", "rejected"): _ADMIN,
+    # توقف و ازسرگیری
+    ("published", "paused"): _OWNER_ADMIN,
+    ("paused", "published"): _OWNER_ADMIN,
+    # بازگشت خودکار به بررسی پس از ویرایش فیلدهای حساس (توسط سیستم)
+    ("published", "pending_review"): {ACTOR_SYSTEM},
+    ("paused", "pending_review"): {ACTOR_SYSTEM},
+    # تعلیق و رفع تعلیق: فقط ادمین
+    ("published", "suspended"): _ADMIN,
+    ("paused", "suspended"): _ADMIN,
+    ("pending_review", "suspended"): _ADMIN,
+    ("suspended", "paused"): _ADMIN,
+    ("suspended", "published"): _ADMIN,
+    # بایگانی (جایگزین حذف، D-11): مالک فقط از وضعیت‌های غیرفعال
+    ("draft", "archived"): _OWNER_ADMIN,
+    ("rejected", "archived"): _OWNER_ADMIN,
+    ("paused", "archived"): _OWNER_ADMIN,
+    ("published", "archived"): _ADMIN,
+    ("pending_review", "archived"): _ADMIN,
+    ("suspended", "archived"): _ADMIN,
+    ("archived", "draft"): _ADMIN,
+}
+
+# قیمت عمداً جزو فیلدهای حساس نیست تا در اوج تقاضا (مثل نوروز) ادمین قفل نشود
+# و ویلاها از سایت نیفتند؛ تغییر قیمت در PropertyPriceHistory ثبت می‌شود.
+SENSITIVE_PROPERTY_FIELDS = ("title",)
+SENSITIVE_LOCATION_FIELDS = ("city", "address", "latitude", "longitude")
+
+
+class InvalidStatusTransition(exceptions.APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "invalid_status_transition"
+    default_detail = "تغییر وضعیت مجاز نیست."
+
+
+def validate_status_transition(prop, new_status, actor):
+    """اعتبارسنجی مرکزی انتقال وضعیت؛ در صورت نامعتبر بودن 409 می‌دهد."""
+    old_status = prop.status
+    if new_status == old_status:
+        raise InvalidStatusTransition("اقامتگاه از قبل در همین وضعیت است.")
+    allowed = STATUS_TRANSITIONS.get((old_status, new_status))
+    if allowed is None or actor not in allowed:
+        labels = dict(PropertyStatus.choices)
+        raise InvalidStatusTransition(
+            f"انتقال از «{labels.get(old_status, old_status)}» "
+            f"به «{labels.get(new_status, new_status)}» مجاز نیست."
+        )
+
+
+def changes_sensitive_fields(prop, data, location=None):
+    """آیا این ویرایش عنوان، شهر، آدرس یا مختصاتِ اقامتگاه منتشرشده/متوقف را عوض می‌کند؟"""
+    if prop.status not in REVERIFY_STATUSES:
+        return False
+    if any(
+        f in data and data[f] != getattr(prop, f) for f in SENSITIVE_PROPERTY_FIELDS
+    ):
+        return True
+    current = getattr(prop, "location", None)
+    if location and current is not None:
+        return any(
+            f in location and location[f] != getattr(current, f)
+            for f in SENSITIVE_LOCATION_FIELDS
+        )
+    return False
+
+
+def get_price_change(obj, data):
+    """اگر قیمت شبانه تغییر کرده باشد {"old_price", "new_price"} را برمی‌گرداند؛ بدون اثر جانبی.
+    برای Property و RentalUnit هر دو کار می‌کند."""
+    if "nightly_price" not in data:
+        return None
+    new_price = data["nightly_price"]
+    old_price = getattr(obj, "nightly_price", None)
+    if new_price == old_price:
+        return None
+    return {"old_price": old_price, "new_price": new_price}
