@@ -2,7 +2,7 @@ name: Django CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main","feat/**"]
   pull_request:
     branches: ["main"]
 
@@ -10,8 +10,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: villajo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # Values below are CI-only dummies. Never put production secrets here.
     env:
-      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      DJANGO_DEBUG: "True"
+      DJANGO_SECRET_KEY: ci-only-dummy-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+      DB_NAME: villajo
+      DB_USER: root
+      DB_PASSWORD: ci-root-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
 
     steps:
       - name: Checkout code
@@ -21,6 +42,19 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+
+      # The runner image ships a MySQL *server* package. Upgrading it as a side
+      # effect of installing libmysqlclient-dev makes its postinst script fail,
+      # and we do not need it: the database is the service container above.
+      - name: Install system packages (mysqlclient build)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get remove -y mysql-server mysql-server-core mysql-client mysql-client-core || true
+          sudo apt-get update
+          sudo apt-get install -y libmysqlclient-dev pkg-config build-essential
 
       - name: Install Dependencies
         run: |
@@ -30,6 +64,16 @@ jobs:
       - name: Check Django
         run: |
           python manage.py check
+
+      - name: Check production settings load
+        env:
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: ci-prod-check-dummy-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          JWT_SIGNING_KEY: ci-prod-check-dummy-jwt-key-0123456789-zyxwvutsrqponmlkjihgfedcba
+          DJANGO_ALLOWED_HOSTS: example.com
+          DJANGO_ADMIN_URL: ci-panel/
+        run: |
+          python manage.py check --deploy
 
       - name: Check Migrations
         run: |
