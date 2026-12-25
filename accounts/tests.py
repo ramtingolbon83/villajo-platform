@@ -52,7 +52,6 @@ def make_property(owner, title="Test Villa", **extra):
         "building_area": 100,
         "land_area": 200,
         "nightly_price": Decimal("600000.00"),
-        "nightly_price": 600000,
         "status": "published",
     }
 
